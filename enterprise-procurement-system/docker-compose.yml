@@ -1,0 +1,30 @@
+# Starts MySQL + the application together:   docker compose up --build
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: procurement_db
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-prootpass"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      DB_URL: "jdbc:mysql://db:3306/procurement_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+      DB_USER: root
+      DB_PASSWORD: rootpass
+      JWT_SECRET: "please-change-this-to-a-long-random-secret-123456"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  dbdata:

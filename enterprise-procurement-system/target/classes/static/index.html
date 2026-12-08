@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enterprise Procurement System</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<section id="loginView" class="login">
+  <div class="login-card">
+    <h1>Procurement</h1>
+    <p class="muted">Sign in to raise, approve and track purchase requests.</p>
+    <label>Email <input id="loginEmail" type="email" value="alice@company.com"></label>
+    <label>Password <input id="loginPassword" type="password" value="pass123"></label>
+    <button class="primary" onclick="login()">Sign in</button>
+    <div class="demo">
+      <span class="muted">Demo accounts (password pass123):</span>
+      <button class="chip" onclick="fill('alice@company.com')">Alice - Employee</button>
+      <button class="chip" onclick="fill('bob@company.com')">Bob - Manager</button>
+      <button class="chip" onclick="fill('carol@company.com')">Carol - Finance</button>
+      <button class="chip" onclick="fill('dave@company.com')">Dave - Admin</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ APP ============ -->
+<div id="appView" hidden>
+  <header class="topbar">
+    <strong class="brand">Procurement</strong>
+    <!-- data-roles: which roles can see the tab (empty = everybody) -->
+    <nav id="tabs">
+      <button data-tab="dashboard" class="active">Dashboard</button>
+      <button data-tab="suppliers">Suppliers</button>
+      <button data-tab="newPr">New requisition</button>
+      <button data-tab="myPr">My requisitions</button>
+      <button data-tab="approvals" data-roles="MANAGER,FINANCE,ADMIN">Approvals</button>
+      <button data-tab="orders">Purchase orders</button>
+      <button data-tab="audit" data-roles="ADMIN">Audit log</button>
+    </nav>
+    <div class="who"><span id="whoami"></span> <button class="chip" onclick="logout()">Sign out</button></div>
+  </header>
+
+  <main>
+    <!-- Dashboard -->
+    <section id="dashboard" class="tab">
+      <div class="row">
+        <h2 class="grow">Dashboard</h2>
+        <span id="reportButtons" data-roles="MANAGER,FINANCE,ADMIN">
+          <select id="reportType" style="display:inline-block;width:auto">
+            <option value="purchase-orders">Purchase orders report</option>
+            <option value="requisitions">Requisitions report</option>
+            <option value="suppliers">Suppliers report</option>
+          </select>
+          <button class="chip" onclick="downloadReport('excel')">Download Excel</button>
+          <button class="chip" onclick="downloadReport('pdf')">Download PDF</button>
+        </span>
+      </div>
+      <div id="metrics" class="metrics"></div>
+      <div class="panel" id="insightsBox"></div>
+      <div class="grid2">
+        <div class="panel"><h3>Spend by department</h3><div id="chartDept"></div></div>
+        <div class="panel"><h3>Spend by category</h3><div id="chartCat"></div></div>
+        <div class="panel"><h3>Spend by month</h3><div id="chartMonth"></div></div>
+        <div class="panel"><h3>Requisitions by status</h3><div id="reqStatus"></div></div>
+        <div class="panel"><h3>Purchase orders by status</h3><div id="orderStatus"></div></div>
+      </div>
+      <div class="panel scroll"><h3>Supplier performance</h3><table id="supPerf"></table></div>
+    </section>
+
+    <!-- Suppliers -->
+    <section id="suppliers" class="tab" hidden>
+      <h2>Suppliers</h2>
+      <div class="split">
+        <form class="panel" onsubmit="addSupplier(event)">
+          <h3>Register a supplier</h3>
+          <label>Name <input id="sName" required></label>
+          <label>Email <input id="sEmail" type="email" required></label>
+          <label>Phone <input id="sPhone"></label>
+          <label>Address <input id="sAddress"></label>
+          <label>Tax / GST number <input id="sTax" required></label>
+          <button class="primary">Register supplier</button>
+          <p class="muted">New suppliers wait for a Manager or Admin to approve them.</p>
+        </form>
+        <div class="panel grow">
+          <div class="row">
+            <input id="supSearch" placeholder="Search by name" oninput="loadSuppliers()">
+            <select id="supStatus" onchange="loadSuppliers()">
+              <option value="">All statuses</option><option>PENDING</option><option>APPROVED</option><option>BLOCKED</option>
+            </select>
+          </div>
+          <div class="scroll"><table id="supplierTable"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- New requisition -->
+    <section id="newPr" class="tab" hidden>
+      <h2>New purchase requisition</h2>
+      <form class="panel" onsubmit="createPr(event)">
+        <label>Title <input id="prTitle" required placeholder="e.g. Laptops for new joiners"></label>
+        <label>Description <textarea id="prDesc" rows="2"></textarea></label>
+        <div class="row">
+          <label class="grow">Category <select id="prCategory"></select></label>
+          <label class="grow">Supplier (optional) <select id="prSupplier"></select></label>
+        </div>
+        <h3>Items</h3>
+        <div id="itemRows"></div>
+        <div class="row">
+          <button type="button" class="chip" onclick="addItemRow()">Add item</button>
+          <strong class="push">Total: <span id="prTotal">₹0</span></strong>
+        </div>
+        <button class="primary">Save as draft</button>
+        <p class="muted">Amounts above ₹10,000 need Finance approval too; above ₹1,00,000 an Admin as well.</p>
+      </form>
+    </section>
+
+    <!-- My requisitions -->
+    <section id="myPr" class="tab" hidden>
+      <h2>My requisitions</h2>
+      <div class="panel scroll"><table id="myTable"></table></div>
+    </section>
+
+    <!-- Approvals -->
+    <section id="approvals" class="tab" hidden>
+      <h2>Waiting for my approval</h2>
+      <div class="panel scroll"><table id="approvalTable"></table></div>
+    </section>
+
+    <!-- Purchase orders -->
+    <section id="orders" class="tab" hidden>
+      <h2>Purchase orders</h2>
+      <div class="panel scroll" id="readyBox" data-roles="FINANCE,ADMIN">
+        <h3>Approved requisitions ready for a purchase order</h3>
+        <table id="readyTable"></table>
+      </div>
+      <div class="panel scroll">
+        <div class="row">
+          <h3 class="grow">All purchase orders</h3>
+          <select id="poStatus" onchange="loadOrders()" style="width:auto">
+            <option value="">All statuses</option><option>CREATED</option><option>SENT</option>
+            <option>PARTIALLY_RECEIVED</option><option>COMPLETED</option><option>CANCELLED</option>
+          </select>
+        </div>
+        <table id="poTable"></table>
+      </div>
+    </section>
+
+    <!-- Audit log -->
+    <section id="audit" class="tab" hidden>
+      <h2>Audit log</h2>
+      <p class="muted">Latest 200 actions. Only Admin can see this page.</p>
+      <div class="panel scroll"><table id="auditTable"></table></div>
+    </section>
+  </main>
+</div>
+
+<!-- Create PO popup -->
+<dialog id="poDialog">
+  <h3>Create purchase order</h3>
+  <p class="muted" id="poFor"></p>
+  <label>Supplier <select id="poSupplier"></select></label>
+  <label>Expected delivery <input id="poDate" type="date"></label>
+  <div class="row">
+    <button class="primary" onclick="createPo()">Create order</button>
+    <button onclick="poDialog.close()">Cancel</button>
+  </div>
+</dialog>
+
+<!-- Detail popup (requisition or purchase order) -->
+<dialog id="detail"><div id="detailBody"></div><button class="primary" onclick="detail.close()">Close</button></dialog>
+<div id="toast" role="status"></div>
+
+<script src="charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
